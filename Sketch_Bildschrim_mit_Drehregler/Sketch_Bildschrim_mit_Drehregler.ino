@@ -1,148 +1,162 @@
 #include <Wire.h>
-#include <LiquidCrystal_I2C.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
 #include <HID-Project.h>
 
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define OLED_RESET    -1
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+
 #define buttonPin 4
-#define ledPin 13
 #define encA 5
 #define encB 6
 
-LiquidCrystal_I2C lcd(0x27,16,2);
-
-bool lastButtonState = HIGH;
-unsigned long buttonPressStart = 0;
-bool buttonPressed = false;
-bool blinkState = false;
-
-int lastEncA = LOW;
 int mode = 0; // 0=Volume, 1=Scroll
-int volumeLevel = 10; // Startwert (synchron zu echter Lautstärke)
+int volumeLevel = 10; // Anzeige auf Display
 
-unsigned long lastKeyMillis = 0;
-const unsigned long keyInterval = 40;
+bool buttonPressed = false;
+unsigned long buttonPressStart = 0;
+bool blinkState = false;
 unsigned long lastBlinkMillis = 0;
 bool isLongPressActive = false;
 
+int encAPrev = HIGH;
+int encBPrev = HIGH;
+unsigned long lastKeyMillis = 0;
+const unsigned long keyInterval = 40; // Mindestzeit zwischen Encoder-Schritten
+
 void setup() {
   pinMode(buttonPin, INPUT_PULLUP);
-  pinMode(ledPin, OUTPUT);
   pinMode(encA, INPUT_PULLUP);
   pinMode(encB, INPUT_PULLUP);
 
   BootKeyboard.begin();
   Consumer.begin();
 
-  lcd.init();
-  lcd.backlight();
-  lcd.clear();
-  lcd.setCursor(0,0);
-  lcd.print("Sync Volume...");
-  lcd.setCursor(0,1);
-  lcd.print("Please wait");
+  if(!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+    for(;;); // OLED nicht gefunden
+  }
 
-  // --- Lautstärke auf definierten Wert bringen ---
-  for (int i = 0; i < 50; i++) {     // runter auf 0 %
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+  display.setTextSize(2);
+  display.setCursor(0,0);
+  display.println("Sync Volume...");
+  display.setTextSize(1);
+  display.setCursor(0,32);
+  display.println("Please wait");
+  display.display();
+
+  // --- Lautstärke auf 0% setzen ---
+  for(int i=0; i<50; i++){  
     Consumer.write(MEDIA_VOLUME_DOWN);
     delay(10);
   }
-  for (int i = 0; i < 5; i++) {     // hoch auf 10 %
+
+  // --- Lautstärke auf 10% hochfahren ---
+  for(int i=0; i<10; i++){
     Consumer.write(MEDIA_VOLUME_UP);
     delay(10);
   }
-
   volumeLevel = 10;
+
   delay(200);
 
-  lcd.clear();
-  lcd.setCursor(0,0);
-  lcd.print("Ready....");
-  updateLCD();
+  drawOLED();
 }
 
 void loop() {
+  // --- Button ---
   bool reading = digitalRead(buttonPin);
-
-  if (reading == LOW && !buttonPressed) {
+  if(reading == LOW && !buttonPressed){
     buttonPressed = true;
     buttonPressStart = millis();
   }
 
-  if (buttonPressed && (millis() - buttonPressStart > 500)) {
-    if (!isLongPressActive) {
+  if(buttonPressed && (millis() - buttonPressStart > 500)){
+    if(!isLongPressActive){
       isLongPressActive = true;
       lastBlinkMillis = millis();
     }
-    if (millis() - lastBlinkMillis > 250) {
+    if(millis() - lastBlinkMillis > 250){
       blinkState = !blinkState;
-      lcd.setCursor(0,0);
-      if (blinkState) {
-        lcd.print("Mode: ");
-        lcd.print((mode == 0) ? "Volume     " : "Scroll     ");
-      } else {
-        lcd.print("                ");
-      }
+      drawOLED();
       lastBlinkMillis = millis();
     }
   }
 
-  if (reading == HIGH && buttonPressed) {
+  if(reading == HIGH && buttonPressed){
     unsigned long pressDuration = millis() - buttonPressStart;
     buttonPressed = false;
     isLongPressActive = false;
 
-    if (pressDuration < 500) {
+    if(pressDuration < 500){
       Consumer.write(MEDIA_VOLUME_MUTE);
-      lcd.setCursor(0,0);
-      lcd.print("Muted            ");
-      delay(250);
     } else {
       mode = !mode;
-      lcd.setCursor(0,0);
-      lcd.print("Mode: ");
-      lcd.print((mode == 0) ? "Volume     " : "Scroll     ");
-      delay(200);
     }
-    updateLCD();
+    drawOLED();
   }
 
+  // --- Encoder mit Entprellung / Übersteuer-Fix ---
   int encAState = digitalRead(encA);
   int encBState = digitalRead(encB);
+  unsigned long now = millis();
 
-  if (encAState != lastEncA) {
-    unsigned long now = millis();
-    if (now - lastKeyMillis >= keyInterval) {
-      if (encBState != encAState) {
-        if (mode == 0) {
+  if(now - lastKeyMillis >= keyInterval){
+    if(encAPrev == LOW && encAState == HIGH){ // nur auf steigende Flanke von A
+      if(encBState == LOW){
+        // Drehrichtung -> CW
+        if(mode == 0){
+          if(volumeLevel < 100) volumeLevel++;
           Consumer.write(MEDIA_VOLUME_UP);
-          if (volumeLevel < 100) volumeLevel += 2;
         } else {
           BootKeyboard.press(KEY_UP_ARROW);
           BootKeyboard.release(KEY_UP_ARROW);
         }
       } else {
-        if (mode == 0) {
+        // Drehrichtung -> CCW
+        if(mode == 0){
+          if(volumeLevel > 0) volumeLevel--;
           Consumer.write(MEDIA_VOLUME_DOWN);
-          if (volumeLevel > 0) volumeLevel -= 2;
         } else {
           BootKeyboard.press(KEY_DOWN_ARROW);
           BootKeyboard.release(KEY_DOWN_ARROW);
         }
       }
       lastKeyMillis = now;
-      updateLCD();
+      drawOLED();
     }
   }
-  lastEncA = encAState;
+
+  encAPrev = encAState;
+  encBPrev = encBState;
 }
 
-void updateLCD() {
-  lcd.setCursor(0,1);
-  if (mode == 0) {
-    lcd.print("Vol: ");
-    if (volumeLevel < 10) lcd.print(" ");
-    lcd.print(volumeLevel);
-    lcd.print("%   ");
+void drawOLED(){
+  display.clearDisplay();
+
+  // --- Modus / Blink ---
+  display.setTextSize(2);
+  display.setCursor(0,0);
+  if(isLongPressActive && blinkState){
+    display.println("Mode:     ");
   } else {
-    lcd.print("Scroll Mode      ");
+    display.print("Mode:");
+    display.println(mode==0?" Vol":" Scr");
   }
+
+  // --- Lautstärke ---
+  display.setTextSize(2);
+  display.setCursor(0,32);
+  display.print("Vol: ");
+  display.print(volumeLevel);
+  display.println("%");
+
+  // --- Balkenanzeige ---
+  int barWidth = map(volumeLevel,0,100,0,SCREEN_WIDTH-10);
+  display.fillRect(0,58,barWidth,6,SSD1306_WHITE);
+
+  display.display();
 }
