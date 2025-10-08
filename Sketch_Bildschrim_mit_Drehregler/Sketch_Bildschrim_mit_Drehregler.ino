@@ -55,7 +55,7 @@ void setup() {
 
   lcd.clear();
   lcd.setCursor(0,0);
-  lcd.print("Ready...");
+  lcd.print("Ready....");
   updateLCD();
 }
 
