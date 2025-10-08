@@ -55,7 +55,7 @@ void setup() {
   }
 
   // --- Lautstärke auf 10% hochfahren ---
-  for(int i=0; i<10; i++){
+  for(int i=0; i<5; i++){
     Consumer.write(MEDIA_VOLUME_UP);
     delay(10);
   }
@@ -109,7 +109,7 @@ void loop() {
       if(encBState == LOW){
         // Drehrichtung -> CW
         if(mode == 0){
-          if(volumeLevel < 100) volumeLevel++;
+          if(volumeLevel < 100) volumeLevel=volumeLevel+2;
           Consumer.write(MEDIA_VOLUME_UP);
         } else {
           BootKeyboard.press(KEY_UP_ARROW);
@@ -118,7 +118,7 @@ void loop() {
       } else {
         // Drehrichtung -> CCW
         if(mode == 0){
-          if(volumeLevel > 0) volumeLevel--;
+          if(volumeLevel > 0) volumeLevel=volumeLevel-2;
           Consumer.write(MEDIA_VOLUME_DOWN);
         } else {
           BootKeyboard.press(KEY_DOWN_ARROW);
@@ -141,22 +141,27 @@ void drawOLED(){
   display.setTextSize(2);
   display.setCursor(0,0);
   if(isLongPressActive && blinkState){
-    display.println("Mode:     ");
+    display.println("Change");
   } else {
-    display.print("Mode:");
-    display.println(mode==0?" Vol":" Scr");
+    //display.print("Mode:");
+    display.println(mode==0?" Volume":"");
   }
 
   // --- Lautstärke ---
   display.setTextSize(2);
   display.setCursor(0,32);
-  display.print("Vol: ");
-  display.print(volumeLevel);
-  display.println("%");
-
+  if(mode == 0){
+    //display.print("Vol: ");
+    display.print(volumeLevel);
+    display.println("%");
+  } else {
+    display.setTextSize(3);
+    display.print("Scroll");
+  }
   // --- Balkenanzeige ---
-  int barWidth = map(volumeLevel,0,100,0,SCREEN_WIDTH-10);
-  display.fillRect(0,58,barWidth,6,SSD1306_WHITE);
-
+  if(mode == 0){
+    int barWidth = map(volumeLevel,0,100,0,SCREEN_WIDTH-10);
+    display.fillRect(0,58,barWidth,6,SSD1306_WHITE);
+  }
   display.display();
 }
