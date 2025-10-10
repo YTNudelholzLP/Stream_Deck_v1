@@ -12,7 +12,7 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 #define encA 5
 #define encB 6
 
-int mode = 0; // 0=Volume, 1=Scroll
+int mode = 0; // 0=Menü, 1=Volume, 2=Scroll
 int volumeLevel = 10; // Anzeige auf Display
 
 bool buttonPressed = false;
@@ -43,7 +43,7 @@ void setup() {
   display.setTextSize(2);
   display.setCursor(0,0);
   display.println("Sync Volume...");
-  display.setTextSize(1);
+  display.setTextSize(2);
   display.setCursor(0,32);
   display.println("Please wait");
   display.display();
@@ -94,9 +94,12 @@ void loop() {
     if(pressDuration < 500){
       Consumer.write(MEDIA_VOLUME_MUTE);
     } else {
-      mode = !mode;
+      mode = 0;
     }
     drawOLED();
+  }
+  if (mode ==0){
+
   }
 
   // --- Encoder mit Entprellung / Übersteuer-Fix ---
@@ -141,25 +144,24 @@ void drawOLED(){
   display.setTextSize(2);
   display.setCursor(0,0);
   if(isLongPressActive && blinkState){
-    display.println("Change");
-  } else {
-    //display.print("Mode:");
-    display.println(mode==0?" Volume":"");
+    display.println("Menü");
   }
 
-  // --- Lautstärke ---
+  // --- Top Text ---
   display.setTextSize(2);
   display.setCursor(0,32);
   if(mode == 0){
+    display.print("Menü");
+  } else if(mode ==1) {
     //display.print("Vol: ");
     display.print(volumeLevel);
     display.println("%");
-  } else {
+  } else{
     display.setTextSize(3);
     display.print("Scroll");
   }
   // --- Balkenanzeige ---
-  if(mode == 0){
+  if(mode == 1){
     int barWidth = map(volumeLevel,0,100,0,SCREEN_WIDTH-10);
     display.fillRect(0,58,barWidth,6,SSD1306_WHITE);
   }
