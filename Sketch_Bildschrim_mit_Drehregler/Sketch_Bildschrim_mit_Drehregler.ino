@@ -12,8 +12,12 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 #define encA 5
 #define encB 6
 
-int mode = 0; // 0=Menü, 1=Volume, 2=Scroll
+int mode = 1; // 0=Menü, 1=Volume, 2=Scroll, 99=Change to Menue
 int volumeLevel = 10; // Anzeige auf Display
+
+int MenuIndex = 1;  //Position im Menü
+int MenuLenght = 2; // Length of the Menu
+const char* MenuEntry[2]={ "Volume", "Scroll"};
 
 bool buttonPressed = false;
 unsigned long buttonPressStart = 0;
@@ -30,6 +34,7 @@ void setup() {
   pinMode(buttonPin, INPUT_PULLUP);
   pinMode(encA, INPUT_PULLUP);
   pinMode(encB, INPUT_PULLUP);
+  Serial.begin(9600);
 
   BootKeyboard.begin();
   Consumer.begin();
@@ -77,6 +82,7 @@ void loop() {
   if(buttonPressed && (millis() - buttonPressStart > 500)){
     if(!isLongPressActive){
       isLongPressActive = true;
+      mode = 99;
       lastBlinkMillis = millis();
     }
     if(millis() - lastBlinkMillis > 250){
@@ -92,13 +98,20 @@ void loop() {
     isLongPressActive = false;
 
     if(pressDuration < 500){
+      if(mode==1){
       Consumer.write(MEDIA_VOLUME_MUTE);
-    } else {
+      }
+      if(mode==0){
+        mode=MenuIndex;
+        delay(200);
+      }
+    }else {
       mode = 0;
     }
+  
     drawOLED();
   }
-  if (mode ==0){
+  if (mode ==1){
 
   }
 
@@ -111,22 +124,32 @@ void loop() {
     if(encAPrev == LOW && encAState == HIGH){ // nur auf steigende Flanke von A
       if(encBState == LOW){
         // Drehrichtung -> CW
-        if(mode == 0){
+        if(mode == 1){
           if(volumeLevel < 100) volumeLevel=volumeLevel+2;
           Consumer.write(MEDIA_VOLUME_UP);
-        } else {
+        } else if(mode ==2) {
           BootKeyboard.press(KEY_UP_ARROW);
           BootKeyboard.release(KEY_UP_ARROW);
+        } else if(mode==0){
+          if(MenuIndex < MenuLenght){
+          ++MenuIndex;
+          }
         }
       } else {
         // Drehrichtung -> CCW
-        if(mode == 0){
+        if(mode == 1){
           if(volumeLevel > 0) volumeLevel=volumeLevel-2;
           Consumer.write(MEDIA_VOLUME_DOWN);
-        } else {
+        } else if(mode==2){
           BootKeyboard.press(KEY_DOWN_ARROW);
           BootKeyboard.release(KEY_DOWN_ARROW);
+        }else if(mode==0){
+          if (MenuIndex > 1){
+            --MenuIndex;
+          }
+
         }
+
       }
       lastKeyMillis = now;
       drawOLED();
@@ -144,24 +167,29 @@ void drawOLED(){
   display.setTextSize(2);
   display.setCursor(0,0);
   if(isLongPressActive && blinkState){
-    display.println("Menü");
+    display.println("Menue2");
   }
 
   // --- Draw diffrent States ---
   display.setTextSize(2);
-  display.setCursor(0,32);
+  display.setCursor(0,0);
   if(mode == 0){
-    display.print("Menü");
+    display.print("Menue1");
+    display.setCursor(0,32);
+    display.print(MenuEntry[MenuIndex-1]);
+    Serial.print("MenuIndex = ");
+    Serial.println(MenuIndex);
   } else if(mode ==1) {
-    //display.print("Vol: ");
+    display.print("Volume ");
     display.print(volumeLevel);
     display.println("%");
     int barWidth = map(volumeLevel,0,100,0,SCREEN_WIDTH-10);
     display.fillRect(0,58,barWidth,6,SSD1306_WHITE);
-  } else{
+  } else if(mode==2){
     display.setTextSize(3);
     display.print("Scroll");
   }
 
   display.display();
 }
+
