@@ -147,7 +147,7 @@ void drawOLED(){
     display.println("Menü");
   }
 
-  // --- Top Text ---
+  // --- Draw diffrent States ---
   display.setTextSize(2);
   display.setCursor(0,32);
   if(mode == 0){
@@ -156,14 +156,12 @@ void drawOLED(){
     //display.print("Vol: ");
     display.print(volumeLevel);
     display.println("%");
+    int barWidth = map(volumeLevel,0,100,0,SCREEN_WIDTH-10);
+    display.fillRect(0,58,barWidth,6,SSD1306_WHITE);
   } else{
     display.setTextSize(3);
     display.print("Scroll");
   }
-  // --- Balkenanzeige ---
-  if(mode == 1){
-    int barWidth = map(volumeLevel,0,100,0,SCREEN_WIDTH-10);
-    display.fillRect(0,58,barWidth,6,SSD1306_WHITE);
-  }
+
   display.display();
 }
