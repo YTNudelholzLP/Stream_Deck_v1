@@ -167,14 +167,14 @@ void drawOLED(){
   display.setTextSize(2);
   display.setCursor(0,0);
   if(isLongPressActive && blinkState){
-    display.println("Menue2");
+    display.println("Menue");
   }
 
   // --- Draw diffrent States ---
   display.setTextSize(2);
   display.setCursor(0,0);
   if(mode == 0){
-    display.print("Menue1");
+    display.print("Menue");
     display.setCursor(0,32);
     display.print(MenuEntry[MenuIndex-1]);
     Serial.print("MenuIndex = ");
