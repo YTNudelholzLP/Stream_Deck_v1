@@ -12,12 +12,12 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 #define encA 5
 #define encB 6
 
-int mode = 1; // 0=Menü, 1=Volume, 2=Scroll, 99=Change to Menue
-int volumeLevel = 10; // Anzeige auf Display
+byte mode = 1; // 0=Menü, 1=Volume, 2=Scroll, 99=Change to Menu
+byte volumeLevel = 10; // Anzeige auf Display
 
-int MenuIndex = 1;  //Position im Menü
-int MenuLenght = 2; // Length of the Menu
-const char* MenuEntry[2]={ "Volume", "Scroll"};
+byte MenuIndex = 1;  //Position im Menü
+byte MenuLenght = 2; // Length of the Menu
+const char* MenuEntry[2] = {"Volume", "Scroll"};
 
 bool buttonPressed = false;
 unsigned long buttonPressStart = 0;
@@ -30,6 +30,9 @@ int encBPrev = HIGH;
 unsigned long lastKeyMillis = 0;
 const unsigned long keyInterval = 40; // Mindestzeit zwischen Encoder-Schritten
 
+// ------------------------------------------------------------------
+// Setup
+// ------------------------------------------------------------------
 void setup() {
   pinMode(buttonPin, INPUT_PULLUP);
   pinMode(encA, INPUT_PULLUP);
@@ -71,6 +74,9 @@ void setup() {
   drawOLED();
 }
 
+// ------------------------------------------------------------------
+// Loop
+// ------------------------------------------------------------------
 void loop() {
   // --- Button ---
   bool reading = digitalRead(buttonPin);
@@ -99,23 +105,19 @@ void loop() {
 
     if(pressDuration < 500){
       if(mode==1){
-      Consumer.write(MEDIA_VOLUME_MUTE);
+        Consumer.write(MEDIA_VOLUME_MUTE);
       }
       if(mode==0){
-        mode=MenuIndex;
+        mode = MenuIndex;
         delay(200);
       }
-    }else {
+    } else {
       mode = 0;
     }
-  
     drawOLED();
   }
-  if (mode ==1){
 
-  }
-
-  // --- Encoder mit Entprellung / Übersteuer-Fix ---
+  // --- Encoder ---
   int encAState = digitalRead(encA);
   int encBState = digitalRead(encB);
   unsigned long now = millis();
@@ -123,33 +125,27 @@ void loop() {
   if(now - lastKeyMillis >= keyInterval){
     if(encAPrev == LOW && encAState == HIGH){ // nur auf steigende Flanke von A
       if(encBState == LOW){
-        // Drehrichtung -> CW
+        // CW
         if(mode == 1){
-          if(volumeLevel < 100) volumeLevel=volumeLevel+2;
+          if(volumeLevel < 100) volumeLevel += 2;
           Consumer.write(MEDIA_VOLUME_UP);
-        } else if(mode ==2) {
+        } else if(mode == 2) {
           BootKeyboard.press(KEY_UP_ARROW);
           BootKeyboard.release(KEY_UP_ARROW);
-        } else if(mode==0){
-          if(MenuIndex < MenuLenght){
-          ++MenuIndex;
-          }
+        } else if(mode == 0){
+          if(MenuIndex < MenuLenght) ++MenuIndex;
         }
       } else {
-        // Drehrichtung -> CCW
+        // CCW
         if(mode == 1){
-          if(volumeLevel > 0) volumeLevel=volumeLevel-2;
+          if(volumeLevel > 0) volumeLevel -= 2;
           Consumer.write(MEDIA_VOLUME_DOWN);
-        } else if(mode==2){
+        } else if(mode == 2){
           BootKeyboard.press(KEY_DOWN_ARROW);
           BootKeyboard.release(KEY_DOWN_ARROW);
-        }else if(mode==0){
-          if (MenuIndex > 1){
-            --MenuIndex;
-          }
-
+        } else if(mode == 0){
+          if (MenuIndex > 1) --MenuIndex;
         }
-
       }
       lastKeyMillis = now;
       drawOLED();
@@ -160,6 +156,9 @@ void loop() {
   encBPrev = encBState;
 }
 
+// ------------------------------------------------------------------
+// OLED Zeichnen (Hauptfunktion)
+// ------------------------------------------------------------------
 void drawOLED(){
   display.clearDisplay();
 
@@ -170,26 +169,40 @@ void drawOLED(){
     display.println("Menue");
   }
 
-  // --- Draw diffrent States ---
-  display.setTextSize(2);
-  display.setCursor(0,0);
+  // --- Zustände ---
   if(mode == 0){
-    display.print("Menue");
-    display.setCursor(0,32);
-    display.print(MenuEntry[MenuIndex-1]);
-    Serial.print("MenuIndex = ");
-    Serial.println(MenuIndex);
-  } else if(mode ==1) {
+    drawMenu(MenuEntry, MenuLenght, MenuIndex);
+  } else if(mode == 1) {
+    display.setTextSize(2);
+    display.setCursor(0,0);
     display.print("Volume ");
     display.print(volumeLevel);
     display.println("%");
     int barWidth = map(volumeLevel,0,100,0,SCREEN_WIDTH-10);
     display.fillRect(0,58,barWidth,6,SSD1306_WHITE);
-  } else if(mode==2){
+  } else if(mode == 2){
     display.setTextSize(3);
+    display.setCursor(0,0);
     display.print("Scroll");
   }
 
   display.display();
 }
 
+// ------------------------------------------------------------------
+// Menüanzeige als eigene Funktion (wiederverwendbar)
+// Übergabe: Liste der Einträge, Länge, aktueller Index
+// ------------------------------------------------------------------
+void drawMenu(const char* entries[], int length, int index){
+  display.setTextSize(2);
+  display.setCursor(0,0);
+  display.print("Menue");
+  
+  display.setTextSize(2);
+  display.setCursor(0,32);
+  display.print(entries[index-1]);
+
+  // optionaler Debug
+  Serial.print("MenuIndex = ");
+  Serial.println(index);
+}
